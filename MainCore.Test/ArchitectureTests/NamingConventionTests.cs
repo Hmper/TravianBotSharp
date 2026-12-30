@@ -32,8 +32,9 @@ namespace MainCore.Test.ArchitectureTests
         public void Behavior_ShouldHave_NameEndingWith_Behavior()
         {
             Classes().That()
-                .ImplementInterface(typeof(Behavior<,>))
-                .Should().HaveNameEndingWith("Behavior")
+                .AreAssignableTo(typeof(Behavior<,>))
+                // Generic type names carry an arity suffix, e.g. "AccountTaskBehavior`2"
+                .Should().HaveNameMatching(@"Behavior(`\d+)?$")
                 .Check(Architecture);
         }
     }

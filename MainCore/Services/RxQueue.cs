@@ -47,7 +47,7 @@ public class RxQueue
 
         taskManager.Add(new LoginTask.Task(accountId), first: true);
 
-        var workTime = context.ByName(accountId, AccountSettingEnums.WorkTimeMin, AccountSettingEnums.WorkTimeMax);
+        var workTime = Math.Max(context.ByName(accountId, AccountSettingEnums.WorkTimeMin, AccountSettingEnums.WorkTimeMax), SafetyLimits.MinSessionMinutes);
         var sleepTask = new SleepTask.Task(accountId)
         {
             ExecuteAt = DateTime.Now.AddMinutes(workTime)
@@ -85,6 +85,8 @@ public class RxQueue
         {
             taskManager.Add(new UpgradeBuildingTask.Task(accountId, village));
         }
+
+        taskManager.SpreadOverdue(accountId);
     }
 
     private static readonly List<JobTypeEnums> _jobTypes =

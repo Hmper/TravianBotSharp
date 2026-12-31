@@ -170,6 +170,25 @@ namespace MainCore.Services
             rxQueue.Enqueue(new TasksModified(accountId));
         }
 
+        /// <summary>
+        /// Gives overdue tasks a time of their own. After a break many of them are due at once
+        /// and would otherwise run back to back.
+        /// </summary>
+        public void SpreadOverdue(TimeSpan minGap, TimeSpan maxGap)
+        {
+            lock (_lock)
+            {
+                var time = DateTime.Now;
+                foreach (var task in _tasks.Where(x => x.Stage == StageEnums.Waiting && x.ExecuteAt <= time).OrderBy(x => x.ExecuteAt).Skip(1).ToList())
+                {
+                    time += TimeSpan.FromSeconds(Random.Shared.Next((int)minGap.TotalSeconds, (int)maxGap.TotalSeconds + 1));
+                    task.ExecuteAt = time;
+                }
+            }
+
+            rxQueue.Enqueue(new TasksModified(accountId));
+        }
+
         public void Remove(BaseTask task)
         {
             lock (_lock)

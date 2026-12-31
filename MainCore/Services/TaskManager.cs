@@ -1,5 +1,7 @@
 ﻿using System.Collections.Concurrent;
 
+using MainCore.Features.Sleep;
+
 namespace MainCore.Services;
 
 [RegisterSingleton]
@@ -30,6 +32,25 @@ public sealed class TaskManager(RxQueue rxQueue)
     {
         var actor = GetActor(task.AccountId);
         actor.Add(task, first);
+    }
+
+    public void SpreadOverdue(AccountId accountId)
+    {
+        GetActor(accountId).SpreadOverdue(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(120));
+    }
+
+    /// <summary>Makes the account sleep until the given time as soon as the running task is done.</summary>
+    public void Sleep(AccountId accountId, DateTime sleepEnd)
+    {
+        var actor = GetActor(accountId);
+        var sleepTask = actor.GetTasks().OfType<SleepTask.Task>().FirstOrDefault();
+        if (sleepTask is null)
+        {
+            actor.Add(new SleepTask.Task(accountId) { SleepEnd = sleepEnd }, false);
+            return;
+        }
+
+        sleepTask.SleepEnd ??= sleepEnd;
     }
 
     public bool IsExist<T>(AccountId accountId) where T : BaseTask

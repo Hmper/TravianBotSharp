@@ -25,6 +25,10 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
 
     public IReadOnlyDictionary<string, int> BuildingNames => _buildingNames;
 
+    private int _pageLoads;
+
+    public int TakePageLoads() => Interlocked.Exchange(ref _pageLoads, 0);
+
     public string CurrentUrl => _mainPage?.Url ?? "";
 
     public ILogger Logger { get; set; } = null!;
@@ -76,6 +80,7 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
         _browser.Response += OnBrowserResponse;
         IsHeadless = setting.IsHeadless;
         _mainPage = await _browser.NewPageAsync();
+        _mainPage.Load += (_, _) => Interlocked.Increment(ref _pageLoads);
 
         var firstPage = _browser.Pages.Count > 1 ? _browser.Pages[0] : null;
         if (firstPage != null && firstPage.Url == "about:blank")

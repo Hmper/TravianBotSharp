@@ -19,5 +19,22 @@
         EnableAutoStartAdventure,
         EnableAutoClaimDailyQuest,
         EnableAutoSetHeroPoint,
+        MaxOnlineHours,
+        NightRestStart,
+        NightRestHours,
+        MaxFarmRounds,
+
+        // written by the bot itself, never shown, imported or exported
+        HoldReason = 1000,
+        UsageDay,
+        UsageOnlineSeconds,
+        UsagePageLoads,
+        UsageFarmRounds,
+        UsageLogins,
+    }
+
+    public static class AccountSettingExtension
+    {
+        public static bool IsInternal(this AccountSettingEnums setting) => setting >= AccountSettingEnums.HoldReason;
     }
 }

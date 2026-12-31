@@ -134,8 +134,12 @@ public sealed class CommandRegressionTests
         browser.CurrentPage.Returns(page);
         page.Locator(Arg.Any<string>(), Arg.Any<PageLocatorOptions?>()).Returns(locator);
         locator.GetAttributeAsync(Arg.Any<string>(), Arg.Any<LocatorGetAttributeOptions?>()).Returns((string?)null);
-        browser.Click(Arg.Any<ILocator>(), Arg.Any<string?>()).Returns(Task.FromResult(Result.Ok()));
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        using var cancellation = new CancellationTokenSource();
+        browser.Click(Arg.Any<ILocator>(), Arg.Any<string?>()).Returns(_ =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult(Result.Ok());
+        });
 
         await Should.ThrowAsync<OperationCanceledException>(async () => await provider.GetRequiredService<UpgradeCommand.Handler>().HandleAsync(new(browser, new NormalBuildPlan(BuildingEnums.MainBuilding, 26, 2), true), cancellation.Token));
     }

@@ -53,7 +53,12 @@
         private static int RandomInRange(int min, int max, int multiplier, string description)
         {
             if (multiplier <= 0) throw new ArgumentOutOfRangeException(nameof(multiplier), multiplier, "Range multiplier must be positive.");
-            if (min > max) throw new InvalidOperationException($"Invalid range for {description}: minimum {min} exceeds maximum {max}.");
+            if (min > max)
+            {
+                // databases and imported files from older versions can hold reversed ranges
+                Serilog.Log.Warning("Reversed range for {Description}: minimum {Min} exceeds maximum {Max}. Using them swapped.", description, min, max);
+                (min, max) = (max, min);
+            }
 
             var scaledMin = (long)min * multiplier;
             var scaledMax = (long)max * multiplier;

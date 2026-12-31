@@ -60,10 +60,10 @@ public sealed class RangeSettingsTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Range_RejectsReversedEndpoints(bool village)
+    public void Range_SwapsReversedEndpoints(bool village)
     {
         SetRange(village, 10, 5);
-        Should.Throw<InvalidOperationException>(() => Read(village));
+        Read(village).ShouldBeInRange(5, 10);
     }
 
     [Theory]
@@ -102,11 +102,11 @@ public sealed class RangeSettingsTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Range_RejectsDefaultWhenItConflictsWithConfiguredEndpoint(bool village)
+    public void Range_SwapsDefaultWhenItConflictsWithConfiguredEndpoint(bool village)
     {
         if (village) SetVillage(VillageSettingEnums.AutoRefreshMin, 76);
         else SetAccount(AccountSettingEnums.TaskDelayMin, 1501);
-        Should.Throw<InvalidOperationException>(() => Read(village));
+        Read(village).ShouldBeInRange(village ? 75 : 1500, village ? 76 : 1501);
     }
 
     private int Read(bool village, int multiplier = 1) => village

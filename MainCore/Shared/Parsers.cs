@@ -59,8 +59,9 @@ public static class Parsers
     public static bool TryParseLong(this string? value, out long result)
     {
         result = default;
-        var text = WebUtility.HtmlDecode(value)?.Trim();
-        if (string.IsNullOrEmpty(text)) return false;
+        // the game wraps numbers in invisible direction marks (for example U+202D), they carry no value
+        var text = string.Concat((WebUtility.HtmlDecode(value) ?? "").Where(x => !IsInvisible(x))).Trim();
+        if (text.Length == 0) return false;
 
         if (text.StartsWith('(') && text.EndsWith(')'))
         {
@@ -70,9 +71,9 @@ public static class Parsers
 
         var digits = new StringBuilder(text.Length);
         var index = 0;
-        if (text[0] is '-' or '−' or '+')
+        if (IsMinus(text[0]) || text[0] == '+')
         {
-            digits.Append(text[0] == '−' ? '-' : text[0]);
+            digits.Append(IsMinus(text[0]) ? '-' : '+');
             index++;
         }
 
@@ -87,7 +88,7 @@ public static class Parsers
                 groupLength++;
                 continue;
             }
-            
+
             if (character is ',' or '.' or '\'' or '’' || char.IsWhiteSpace(character))
             {
                 if (groupLength == 0 || (hasSeparator ? groupLength != 3 : groupLength > 3)) return false;
@@ -95,11 +96,18 @@ public static class Parsers
                 groupLength = 0;
                 continue;
             }
+
+            // skipping an unknown character would turn "10-20" into 1020
+            return false;
         }
 
         if (groupLength == 0 || (hasSeparator && groupLength != 3)) return false;
         return long.TryParse(digits.ToString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out result);
     }
+
+    private static bool IsInvisible(char character) => char.GetUnicodeCategory(character) == UnicodeCategory.Format;
+
+    private static bool IsMinus(char character) => character is '-' or '\u2212' or '\uFE63' or '\uFF0D';
 
     public static bool TryParseInt(this string? value, out int result)
     {

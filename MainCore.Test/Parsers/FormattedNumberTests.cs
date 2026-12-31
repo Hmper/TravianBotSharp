@@ -16,6 +16,8 @@ public class FormattedNumberTests
     [InlineData("1&#160;234", 1234L)]
     [InlineData("9'223'372'036'854'775'807", long.MaxValue)]
     [InlineData("-9223372036854775808", long.MinValue)]
+    [InlineData("\u202D\u221290\u202C", -90L)]
+    [InlineData("\u202D1,234\u202C", 1234L)]
     public void TryParseLong_ParsesValidValues(string text, long expected)
     {
         text.TryParseLong(out var actual).ShouldBeTrue();
@@ -28,6 +30,8 @@ public class FormattedNumberTests
     [InlineData("-")]
     [InlineData("10-20")]
     [InlineData("1-")]
+    [InlineData("12abc34")]
+    [InlineData("\u202D\u202C")]
     [InlineData("1,23")]
     [InlineData("not available")]
     [InlineData("9223372036854775808")]

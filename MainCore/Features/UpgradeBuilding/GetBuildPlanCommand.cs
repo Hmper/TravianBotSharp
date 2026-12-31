@@ -105,9 +105,12 @@ public sealed partial class GetBuildPlanCommand(
 
     private static List<QueueBuilding> GetQueueBuildings(AppDbContext context, VillageId villageId)
     {
+        var now = DateTime.Now;
         return [..  context.QueueBuildings
             .AsNoTracking()
             .Where(x => x.VillageId == villageId.Value)
+            // a finished entry must not be waited for, its completion time is already in the past
+            .Where(x => x.CompleteTime > now)
             .OrderBy(x => x.CompleteTime)];
     }
 

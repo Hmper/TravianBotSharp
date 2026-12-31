@@ -80,6 +80,50 @@ public sealed class ConstructionStateTests : IDisposable
         if (sufficient) ((UpgradeErrorNextExecute)error).NextExecute.ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData(BuildingEnums.MainBuilding)]
+    [InlineData(BuildingEnums.Unknown)]
+    public async Task ExpiredQueuedBuilding_DoesNotBlockPlanning(BuildingEnums type)
+    {
+        using (var context = new AppDbContext(_options))
+        {
+            context.AddJob(new VillageId(10), new NormalBuildPlan(BuildingEnums.Warehouse, 20, 3));
+            context.QueueBuildings.Add(new QueueBuilding { VillageId = 10, Type = type, Level = 2, Location = 26, CompleteTime = DateTime.Now.AddMinutes(-1) });
+            context.SaveChanges();
+        }
+
+        // two runs in a row: the stored entry never changes, so waiting for it would repeat forever
+        for (var run = 0; run < 2; run++)
+        {
+            var state = new BuildState();
+            var result = await GetBuildPlan(state);
+            result.IsSuccess.ShouldBeTrue();
+            state.Plan.Type.ShouldBe(BuildingEnums.Warehouse);
+        }
+    }
+
+    [Fact]
+    public async Task QueuedBuildingInProgress_IsWaitedForUntilItCompletes()
+    {
+        var complete = DateTime.Now.AddMinutes(10);
+        using (var context = new AppDbContext(_options))
+        {
+            context.AddJob(new VillageId(10), new NormalBuildPlan(BuildingEnums.Warehouse, 20, 3));
+            context.QueueBuildings.Add(new QueueBuilding { VillageId = 10, Type = BuildingEnums.MainBuilding, Level = 2, Location = 26, CompleteTime = complete });
+            context.SaveChanges();
+        }
+
+        var result = await GetBuildPlan(new BuildState());
+        result.Errors.OfType<UpgradeErrorNextExecute>().Single().NextExecute.ShouldBe(complete);
+    }
+
+    private async Task<Result> GetBuildPlan(BuildState state)
+    {
+        var command = new GetBuildPlanCommand(_factory, Substitute.For<ILogger>(), null!);
+        var method = typeof(GetBuildPlanCommand).GetMethod("HandleAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        return await (ValueTask<Result>)method.Invoke(command, [new GetBuildPlanCommand.Command(new AccountId(1), new VillageId(10), state), CancellationToken.None])!;
+    }
+
     [Fact]
     public async Task UnknownQueuedBuilding_DefersPlanningEvenWithAvailablePlusSlot()
     {

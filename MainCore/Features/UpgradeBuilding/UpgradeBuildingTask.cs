@@ -31,6 +31,12 @@ public sealed partial class UpgradeBuildingTask(
         {
             if (cancellationToken.IsCancellationRequested) return Cancel.Error;
 
+            // the plan below reads the construction queue from the database, so it has to be synced first
+            result = await toDorfCommand.HandleAsync(new(browser, GetDorf(task.VillageId)), cancellationToken);
+            if (result.IsFailed) return result;
+
+            await updateBuildingCommand.HandleAsync(new(browser, task.VillageId), cancellationToken);
+
             var state = new BuildState();
             var (_, isFailed, errors) = await getBuildPlanCommand.HandleAsync(new(task.AccountId, task.VillageId, state), cancellationToken);
             if (isFailed)
@@ -171,6 +177,23 @@ public sealed partial class UpgradeBuildingTask(
 
             await updateBuildingCommand.HandleAsync(new(browser, task.VillageId), cancellationToken);
         }
+    }
+
+    private int GetDorf(VillageId villageId)
+    {
+        using var context = contextFactory.CreateDbContext();
+        var job = context.Jobs
+            .AsNoTracking()
+            .Where(x => x.VillageId == villageId.Value)
+            .Where(x => GetBuildPlanCommand.BuildJobTypes.Contains(x.Type))
+            .OrderBy(x => x.Position)
+            .FirstOrDefault();
+
+        if (job is null) return 0;
+        if (job.Type == JobTypeEnums.ResourceBuild) return 1;
+
+        var plan = JsonSerializer.Deserialize<NormalBuildPlan>(job.Content);
+        return plan.Type.IsResourceField() ? 1 : 2;
     }
 
     private bool IsPlanUnderConstruction(VillageId villageId, NormalBuildPlan plan)

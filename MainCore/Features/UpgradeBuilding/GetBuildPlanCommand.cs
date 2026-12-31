@@ -33,6 +33,11 @@ public sealed partial class GetBuildPlanCommand(
             }
 
             var queueBuildings = GetQueueBuildings(context, villageId);
+            if (queueBuildings.Any(x => x.Type == BuildingEnums.Unknown))
+            {
+                logger.Warning("Construction queue contains an unknown building; retrying after five minutes.");
+                return new UpgradeErrorNextExecute(UpgradeErrorType.ConstructionQueueFull, DateTime.Now.AddMinutes(5));
+            }
 
             JobDto job;
             if (queueBuildings.Count == 0)
@@ -100,9 +105,12 @@ public sealed partial class GetBuildPlanCommand(
 
     private static List<QueueBuilding> GetQueueBuildings(AppDbContext context, VillageId villageId)
     {
+        var now = DateTime.Now;
         return [..  context.QueueBuildings
             .AsNoTracking()
             .Where(x => x.VillageId == villageId.Value)
+            // a finished entry must not be waited for, its completion time is already in the past
+            .Where(x => x.CompleteTime > now)
             .OrderBy(x => x.CompleteTime)];
     }
 

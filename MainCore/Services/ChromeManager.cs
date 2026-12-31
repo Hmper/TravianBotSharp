@@ -7,23 +7,34 @@ namespace MainCore.Services;
 [RegisterSingleton<ChromeManager>]
 public sealed class ChromeManager(IDbContextFactory<AppDbContext> contextFactory)
 {
-    private readonly ConcurrentDictionary<AccountId, IChromeBrowser> _dictionary = new();
+    private readonly ConcurrentDictionary<AccountId, Lazy<IChromeBrowser>> _dictionary = new();
 
     public IChromeBrowser Get(AccountId accountId)
     {
-        if (_dictionary.TryGetValue(accountId, out IChromeBrowser? browser))
-        {
-            return browser;
-        }
+        var browser = _dictionary.GetOrAdd(
+            accountId,
+            id => new Lazy<IChromeBrowser>(() => CreateBrowser(id), LazyThreadSafetyMode.ExecutionAndPublication));
 
-        browser = new ChromeBrowser(contextFactory);
+        try
+        {
+            return browser.Value;
+        }
+        catch
+        {
+            // Lazy keeps the exception, so without this every later call would fail with the same error
+            _dictionary.TryRemove(new KeyValuePair<AccountId, Lazy<IChromeBrowser>>(accountId, browser));
+            throw;
+        }
+    }
+
+    private IChromeBrowser CreateBrowser(AccountId accountId)
+    {
+        var browser = new ChromeBrowser(contextFactory);
         browser.SetAccountId(accountId);
         var logger = Log
             .ForContext("Account", GetAccountData(accountId))
             .ForContext("AccountId", accountId);
         browser.Logger = logger;
-
-        _dictionary.TryAdd(accountId, browser);
         return browser;
     }
 
@@ -37,9 +48,9 @@ public sealed class ChromeManager(IDbContextFactory<AppDbContext> contextFactory
     {
         foreach (var id in _dictionary.Keys)
         {
-            if (_dictionary.Remove(id, out IChromeBrowser? browser))
+            if (_dictionary.Remove(id, out Lazy<IChromeBrowser>? browser))
             {
-                await browser.Shutdown();
+                if (browser.IsValueCreated) await browser.Value.Shutdown();
             }
         }
     }

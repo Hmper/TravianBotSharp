@@ -24,8 +24,12 @@ public sealed partial class DisableContextualHelpCommand(ToDorfCommand.Handler t
         result = await browser.Click(browser.CurrentPage.GetOptionButton());
         if (result.IsFailed) return result;
 
-        result = await browser.Click(browser.CurrentPage.GetHideContextualHelpOption());
-        if (result.IsFailed) return result;
+        var hideContextualHelpOption = browser.CurrentPage.GetHideContextualHelpOption();
+        if (!await hideContextualHelpOption.IsCheckedAsync())
+        {
+            result = await browser.Click(hideContextualHelpOption);
+            if (result.IsFailed) return result;
+        }
 
         result = await browser.Click(browser.CurrentPage.GetSubmitButton());
         if (result.IsFailed) return result;

@@ -61,7 +61,7 @@ public sealed partial class UpdateVillageTask(
             VillageSettingEnums.AutoRefreshMin,
             VillageSettingEnums.AutoRefreshMax,
             60);
-        var nextExecute = DateTime.Now.AddSeconds(seconds);
+        var nextExecute = DateTime.Now.AddSeconds(Math.Max(seconds, SafetyLimits.MinRepeatMinutes * 60));
         return nextExecute;
     }
 }

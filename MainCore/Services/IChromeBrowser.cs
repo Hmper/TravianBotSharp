@@ -30,6 +30,9 @@ public interface IChromeBrowser
 
     Task Shutdown();
 
+    /// <summary>Number of pages loaded since the last call.</summary>
+    int TakePageLoads();
+
     Task<Result> Wait(ILocator locator, [CallerArgumentExpression(nameof(locator))] string? expression = null);
 
     Task<Result> Wait(ILocator locator, string condition, [CallerArgumentExpression(nameof(locator))] string? expression = null);

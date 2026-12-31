@@ -1,4 +1,6 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
+using System.Text;
 
 namespace MainCore.Shared;
 
@@ -54,29 +56,64 @@ public static class Parsers
         return serverTime;
     }
 
-    private static string Normalized(this string value)
+    public static bool TryParseLong(this string? value, out long result)
     {
-        var valueStrDecoded = WebUtility.HtmlDecode(value);
-        if (string.IsNullOrEmpty(valueStrDecoded)) return "";
+        result = default;
+        // the game wraps numbers in invisible direction marks (for example U+202D), they carry no value
+        var text = string.Concat((WebUtility.HtmlDecode(value) ?? "").Where(x => !IsInvisible(x))).Trim();
+        if (text.Length == 0) return false;
 
-        var valueStr = new string(valueStrDecoded.Where(c => char.IsDigit(c) || c == '-' || c == '−').ToArray());
-        valueStr = valueStr.Replace('−', '-');
+        if (text.StartsWith('(') && text.EndsWith(')'))
+        {
+            text = text[1..^1].Trim();
+        }
+        if (text.Length == 0) return false;
 
-        if (string.IsNullOrEmpty(valueStr)) return "";
-        return valueStr;
+        var digits = new StringBuilder(text.Length);
+        var index = 0;
+        if (IsMinus(text[0]) || text[0] == '+')
+        {
+            digits.Append(IsMinus(text[0]) ? '-' : '+');
+            index++;
+        }
+
+        var groupLength = 0;
+        var hasSeparator = false;
+        for (; index < text.Length; index++)
+        {
+            var character = text[index];
+            if (character is >= '0' and <= '9')
+            {
+                digits.Append(character);
+                groupLength++;
+                continue;
+            }
+
+            if (character is ',' or '.' or '\'' or '’' || char.IsWhiteSpace(character))
+            {
+                if (groupLength == 0 || (hasSeparator ? groupLength != 3 : groupLength > 3)) return false;
+                hasSeparator = true;
+                groupLength = 0;
+                continue;
+            }
+
+            // skipping an unknown character would turn "10-20" into 1020
+            return false;
+        }
+
+        if (groupLength == 0 || (hasSeparator && groupLength != 3)) return false;
+        return long.TryParse(digits.ToString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out result);
     }
 
-    public static int ParseInt(this string value)
-    {
-        var normValue = value.Normalized();
-        if (string.IsNullOrEmpty(normValue)) return -1;
-        return int.Parse(normValue);
-    }
+    private static bool IsInvisible(char character) => char.GetUnicodeCategory(character) == UnicodeCategory.Format;
 
-    public static long ParseLong(this string value)
+    private static bool IsMinus(char character) => character is '-' or '\u2212' or '\uFE63' or '\uFF0D';
+
+    public static bool TryParseInt(this string? value, out int result)
     {
-        var normValue = value.Normalized();
-        if (string.IsNullOrEmpty(normValue)) return -1;
-        return long.Parse(normValue);
+        result = default;
+        if (!value.TryParseLong(out var number) || number < int.MinValue || number > int.MaxValue) return false;
+        result = (int)number;
+        return true;
     }
 }

@@ -110,7 +110,7 @@ public sealed partial class TrainTroopTask(
             VillageSettingEnums.TrainTroopRepeatTimeMax,
             60
         );
-        var nextExecute = DateTime.Now.AddSeconds(seconds);
+        var nextExecute = DateTime.Now.AddSeconds(Math.Max(seconds, SafetyLimits.MinRepeatMinutes * 60));
         return nextExecute;
     }
 

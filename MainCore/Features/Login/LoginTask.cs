@@ -4,6 +4,7 @@
 public sealed partial class LoginTask(
     IDbContextFactory<AppDbContext> contextFactory,
     ChromeManager chromeManager,
+    AccountGuard accountGuard,
     LoginCommand.Handler loginCommand,
     CloseAnnouncementCommand.Handler closeAnnouncementCommand,
     AccecptCookieConsentCommand.Handler accecptCookieConsentCommand,
@@ -21,6 +22,11 @@ public sealed partial class LoginTask(
         Result result;
         result = await accecptCookieConsentCommand.HandleAsync(new(browser), cancellationToken);
         if (result.IsFailed) return result;
+
+        if (!await browser.CurrentPage.IsIngamePage() && !accountGuard.TryAddLogin(task.AccountId, DateTime.Now))
+        {
+            return Hold.Error(HoldReasonEnums.TooManyLogins);
+        }
 
         var (username, password) = GetLoginInfo(task.AccountId);
         result = await loginCommand.HandleAsync(new(browser, username, password), cancellationToken);

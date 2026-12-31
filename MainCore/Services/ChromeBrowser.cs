@@ -25,6 +25,10 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
 
     public IReadOnlyDictionary<string, int> BuildingNames => _buildingNames;
 
+    private int _pageLoads;
+
+    public int TakePageLoads() => Interlocked.Exchange(ref _pageLoads, 0);
+
     public string CurrentUrl => _mainPage?.Url ?? "";
 
     public ILogger Logger { get; set; } = null!;
@@ -63,7 +67,6 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
             UserAgent = string.IsNullOrEmpty(setting.UserAgent) ? null : setting.UserAgent,
             Args =
             [
-                "--ignore-certificate-errors",
                 "--no-default-browser-check",
                 "--no-first-run",
                 "--ash-no-nudges",
@@ -77,6 +80,7 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
         _browser.Response += OnBrowserResponse;
         IsHeadless = setting.IsHeadless;
         _mainPage = await _browser.NewPageAsync();
+        _mainPage.Load += (_, _) => Interlocked.Increment(ref _pageLoads);
 
         var firstPage = _browser.Pages.Count > 1 ? _browser.Pages[0] : null;
         if (firstPage != null && firstPage.Url == "about:blank")
@@ -119,27 +123,47 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
 
     public async Task Shutdown()
     {
-        try
+        var mainPage = _mainPage;
+        var browser = _browser;
+        var playwright = _playwright;
+        _mainPage = null;
+        _browser = null;
+        _playwright = null;
+
+        if (mainPage is not null)
         {
-            if (_mainPage is not null)
+            try
             {
-                await _mainPage.CloseAsync();
-                _mainPage = null;
+                await mainPage.CloseAsync();
             }
-            if (_browser is not null)
+            catch
             {
-                await _browser.CloseAsync();
-                _browser = null;
-            }
-            if (_playwright is not null)
-            {
-                _playwright.Dispose();
-                _playwright = null;
+                // nothing we can do
             }
         }
-        catch (Exception ex)
+
+        if (browser is not null)
         {
-            Logger.Error(ex, "Error during shutdown: {Message}", ex.Message);
+            try
+            {
+                await browser.CloseAsync();
+            }
+            catch
+            {
+                // nothing we can do
+            }
+        }
+
+        if (playwright is not null)
+        {
+            try
+            {
+                playwright.Dispose();
+            }
+            catch
+            {
+                // nothing we can do
+            }
         }
     }
 
@@ -191,6 +215,12 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
         catch (TimeoutException ex)
         {
             Logger.Error(ex, "Navigating to URL [{Url}] timed out.", url);
+            return Retry.Error;
+        }
+        catch (PlaywrightException ex)
+        {
+            // for example the proxy refuses the connection or the network is down
+            Logger.Error(ex, "Navigating to URL [{Url}] failed.", url);
             return Retry.Error;
         }
     }

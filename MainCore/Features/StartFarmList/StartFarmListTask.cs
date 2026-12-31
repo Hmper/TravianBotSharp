@@ -7,6 +7,7 @@ public sealed partial class StartFarmListTask(
     IDbContextFactory<AppDbContext> contextFactory,
     ILogger logger,
     ChromeManager chromeManager,
+    AccountGuard accountGuard,
     ToFarmListPageCommand.Handler toFarmListPageCommand,
     StartActiveFarmlistCommand.Handler startActiveFarmlistCommand,
     StartAllFarmlistCommand.Handler startAllFarmlistCommand
@@ -15,10 +16,20 @@ public sealed partial class StartFarmListTask(
     public sealed class Task(AccountId accountId) : AccountTask(accountId)
     {
         protected override string TaskName => nameof(StartFarmListTask).Humanize();
+
+        /// <summary>Lists already sent in the running round. A retry must not send them again.</summary>
+        public HashSet<FarmId> SentFarms { get; } = [];
     }
 
     private async ValueTask<Result> HandleAsync(Task task, CancellationToken cancellationToken)
     {
+        if (task.SentFarms.Count == 0 && !accountGuard.CanStartFarmRound(task.AccountId, DateTime.Now))
+        {
+            var tomorrow = DateTime.Today.AddDays(1) + (GetNextExecuteTime(task.AccountId) - DateTime.Now);
+            logger.Information("Daily limit of farm rounds reached. Farming continues at {NextExecute}", tomorrow);
+            return ReSchedule.Error(tomorrow);
+        }
+
         var browser = chromeManager.Get(task.AccountId);
         Result result;
         result = await toFarmListPageCommand.HandleAsync(new(browser), cancellationToken);
@@ -28,6 +39,7 @@ public sealed partial class StartFarmListTask(
         {
             result = await startAllFarmlistCommand.HandleAsync(new(browser), cancellationToken);
             if (result.IsFailed) return result;
+            accountGuard.AddFarmRound(task.AccountId, DateTime.Now);
         }
         else
         {
@@ -38,8 +50,11 @@ public sealed partial class StartFarmListTask(
                 return Skip.Error;
             }
 
-            result = await startActiveFarmlistCommand.HandleAsync(new(browser, farmLists), cancellationToken);
+            var isNewRound = task.SentFarms.Count == 0;
+            result = await startActiveFarmlistCommand.HandleAsync(new(browser, farmLists, task.SentFarms), cancellationToken);
+            if (isNewRound && task.SentFarms.Count > 0) accountGuard.AddFarmRound(task.AccountId, DateTime.Now);
             if (result.IsFailed) return result;
+            task.SentFarms.Clear();
         }
 
         return ReSchedule.Error(GetNextExecuteTime(task.AccountId));
@@ -71,7 +86,7 @@ public sealed partial class StartFarmListTask(
             accountId,
             AccountSettingEnums.FarmIntervalMin,
             AccountSettingEnums.FarmIntervalMax);
-        var nextExecute = DateTime.Now.AddSeconds(seconds);
+        var nextExecute = DateTime.Now.AddSeconds(Math.Max(seconds, SafetyLimits.MinFarmIntervalSeconds));
         return nextExecute;
     }
 }

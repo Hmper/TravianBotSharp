@@ -58,12 +58,6 @@
             return node;
         }
 
-        public static ILocator GetSnowAnimation(this IPage page)
-        {
-            var node = page.Locator("#snowAnimation");
-            return node;
-        }
-
         public static ILocator GetOptionButton(this IPage page)
         {
             var button = page.Locator("#outOfGame a.options");
@@ -73,24 +67,6 @@
         public static ILocator GetHideContextualHelpOption(this IPage page)
         {
             var node = page.Locator("#hideContextualHelp");
-            return node;
-        }
-
-        public static ILocator GetNightModeOption(this IPage page)
-        {
-            var node = page.Locator("#option_night_mode");
-            return node;
-        }
-
-        public static ILocator GetSeasonModeOption(this IPage page)
-        {
-            var node = page.Locator("#option_seasonal_mode");
-            return node;
-        }
-
-        public static ILocator GetSnowModeOption(this IPage page)
-        {
-            var node = page.Locator("#option_seasonal_snow_enabled");
             return node;
         }
 

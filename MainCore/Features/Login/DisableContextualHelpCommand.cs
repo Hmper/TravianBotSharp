@@ -16,8 +16,7 @@ public sealed partial class DisableContextualHelpCommand(ToDorfCommand.Handler t
         Result result;
 
         var contextualHelp = browser.CurrentPage.GetContextualHelp();
-        var snowAnimation = browser.CurrentPage.GetSnowAnimation();
-        if (await contextualHelp.CountAsync() == 0 && await snowAnimation.CountAsync() == 0)
+        if (await contextualHelp.CountAsync() == 0)
         {
             return Result.Ok();
         }
@@ -29,20 +28,6 @@ public sealed partial class DisableContextualHelpCommand(ToDorfCommand.Handler t
         if (!await hideContextualHelpOption.IsCheckedAsync())
         {
             result = await browser.Click(hideContextualHelpOption);
-            if (result.IsFailed) return result;
-        }
-
-        var optionNightMode = browser.CurrentPage.GetNightModeOption();
-        if (await optionNightMode.IsCheckedAsync())
-        {
-            result = await browser.Click(optionNightMode);
-            if (result.IsFailed) return result;
-        }
-
-        var optionSeasonMode = browser.CurrentPage.GetSeasonModeOption();
-        if (await optionSeasonMode.IsCheckedAsync())
-        {
-            result = await browser.Click(optionSeasonMode);
             if (result.IsFailed) return result;
         }
 

@@ -13,20 +13,30 @@ public sealed partial class SleepTask(
     public sealed class Task(AccountId accountId) : AccountTask(accountId)
     {
         protected override string TaskName => nameof(SleepTask).Humanize();
+
+        /// <summary>
+        /// End of the running sleep. Kept until the browser is open again, so a pause or a failure
+        /// while waking up continues the same sleep instead of starting a new one.
+        /// </summary>
+        public DateTime? SleepEnd { get; set; }
     }
 
     private async ValueTask<Result> HandleAsync(Task task, CancellationToken cancellationToken)
     {
         var browser = chromeManager.Get(task.AccountId);
-        await closeBrowserCommand.HandleAsync(new(browser), cancellationToken);
+        if (browser.IsInitialized)
+        {
+            await closeBrowserCommand.HandleAsync(new(browser), cancellationToken);
+        }
 
-        var sleepEnd = GetSleepTime(task.AccountId);
-        var result = await sleepCommand.HandleAsync(new(sleepEnd), cancellationToken);
-        if (result.IsFailed && !result.HasError<Cancel>()) return result;
+        task.SleepEnd ??= GetSleepTime(task.AccountId);
+        var result = await sleepCommand.HandleAsync(new(task.SleepEnd.Value), cancellationToken);
+        if (result.IsFailed) return result;
 
         result = await openBrowserCommand.HandleAsync(new(browser), cancellationToken);
         if (result.IsFailed) return result;
 
+        task.SleepEnd = null;
         return ReSchedule.Error(GetNextExecuteTime(task.AccountId));
     }
 

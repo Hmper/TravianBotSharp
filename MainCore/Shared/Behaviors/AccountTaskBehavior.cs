@@ -1,5 +1,7 @@
 using MainCore.Features.Login;
+using MainCore.Features.Sleep;
 using MainCore.Features.Update;
+using MainCore.Shared.Commands;
 
 namespace MainCore.Shared.Behaviors
 {
@@ -7,6 +9,7 @@ namespace MainCore.Shared.Behaviors
         ILogger logger,
         ChromeManager chromeManager,
         TaskManager taskManager,
+        OpenBrowserCommand.Handler openBrowserCommand,
         UpdateAccountInfoCommand.Handler updateAccountInfoCommand,
         UpdateDailyQuestCommand.Handler updateDailyQuestCommand,
         UpdateHeroLevelUpCommand.Handler updateHeroLevelUpCommand,
@@ -20,6 +23,16 @@ namespace MainCore.Shared.Behaviors
             var accountId = request.AccountId;
             var cacheExecuteAt = request.ExecuteAt;
             var browser = chromeManager.Get(accountId);
+
+            if (!browser.IsInitialized)
+            {
+                // the sleep task opens the browser itself when it ends
+                if (request is SleepTask.Task) return await Next(request, cancellationToken);
+
+                var openResult = await openBrowserCommand.HandleAsync(new(browser), cancellationToken);
+                if (openResult.IsFailed) return (TResponse)openResult;
+            }
+
             var isIngamePage = await browser.CurrentPage.IsIngamePage();
             request.ExecuteAt = cacheExecuteAt;
 
@@ -54,6 +67,7 @@ namespace MainCore.Shared.Behaviors
             }
 
             var response = await Next(request, cancellationToken);
+            if (!browser.IsInitialized) return response;
 
             isIngamePage = await browser.CurrentPage.IsIngamePage();
             if (isIngamePage)

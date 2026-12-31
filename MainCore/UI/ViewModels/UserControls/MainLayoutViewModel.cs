@@ -222,7 +222,7 @@ namespace MainCore.UI.ViewModels.UserControls
                 using (LogContext.PushProperty("Account", context.GetAccountData(accountId)))
                 {
                     var browser = scope.ServiceProvider.GetRequiredService<ChromeManager>().Get(accountId);
-                    var result = await openBrowserCommand.HandleAsync(new(browser, true));
+                    var result = await openBrowserCommand.HandleAsync(new(browser));
                     if (result.IsFailed)
                     {
                         await _dialogService.SendMessage("Warning", string.Join(Environment.NewLine, result.Errors.Select(x => x.Message)));
@@ -240,6 +240,8 @@ namespace MainCore.UI.ViewModels.UserControls
                 return;
             }
 
+            // tasks of the previous session are outdated, for example a sleep that already ended
+            _taskManager.Clear(accountId);
             _timerManager.Start(accountId);
             _taskManager.SetStatus(accountId, StatusEnums.Online);
             _rxQueue.Enqueue(new AccountInit(accountId));

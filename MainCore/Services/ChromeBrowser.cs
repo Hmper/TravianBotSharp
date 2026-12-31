@@ -63,7 +63,6 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
             UserAgent = string.IsNullOrEmpty(setting.UserAgent) ? null : setting.UserAgent,
             Args =
             [
-                "--ignore-certificate-errors",
                 "--no-default-browser-check",
                 "--no-first-run",
                 "--ash-no-nudges",
@@ -211,6 +210,12 @@ public sealed class ChromeBrowser(IDbContextFactory<AppDbContext> contextFactory
         catch (TimeoutException ex)
         {
             Logger.Error(ex, "Navigating to URL [{Url}] timed out.", url);
+            return Retry.Error;
+        }
+        catch (PlaywrightException ex)
+        {
+            // for example the proxy refuses the connection or the network is down
+            Logger.Error(ex, "Navigating to URL [{Url}] failed.", url);
             return Retry.Error;
         }
     }

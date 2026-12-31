@@ -11,10 +11,20 @@ public sealed class ChromeManager(IDbContextFactory<AppDbContext> contextFactory
 
     public IChromeBrowser Get(AccountId accountId)
     {
-        return _dictionary.GetOrAdd(
+        var browser = _dictionary.GetOrAdd(
             accountId,
-            id => new Lazy<IChromeBrowser>(() => CreateBrowser(id), LazyThreadSafetyMode.ExecutionAndPublication))
-            .Value;
+            id => new Lazy<IChromeBrowser>(() => CreateBrowser(id), LazyThreadSafetyMode.ExecutionAndPublication));
+
+        try
+        {
+            return browser.Value;
+        }
+        catch
+        {
+            // Lazy keeps the exception, so without this every later call would fail with the same error
+            _dictionary.TryRemove(new KeyValuePair<AccountId, Lazy<IChromeBrowser>>(accountId, browser));
+            throw;
+        }
     }
 
     private IChromeBrowser CreateBrowser(AccountId accountId)
@@ -40,7 +50,7 @@ public sealed class ChromeManager(IDbContextFactory<AppDbContext> contextFactory
         {
             if (_dictionary.Remove(id, out Lazy<IChromeBrowser>? browser))
             {
-                await browser.Value.Shutdown();
+                if (browser.IsValueCreated) await browser.Value.Shutdown();
             }
         }
     }

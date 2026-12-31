@@ -91,7 +91,9 @@ public sealed class TimerManager
 
         var status = actor.Status;
         if (status != StatusEnums.Online) return;
-        var task = actor.GetTasks().OrderBy(x => x.ExecuteAt).FirstOrDefault();
+        var tasks = actor.GetTasks();
+        // an interrupted sleep goes first, nothing else can run while the browser is closed
+        var task = tasks.Find(x => x is SleepTask.Task { SleepEnd: not null }) ?? tasks.MinBy(x => x.ExecuteAt);
         if (task is null) return;
 
         if (task.ExecuteAt > DateTime.Now) return;
